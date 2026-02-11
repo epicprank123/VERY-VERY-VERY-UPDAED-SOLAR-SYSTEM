@@ -1,0 +1,1756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Solar System Explorer</title>
+    <style>
+        :root {
+            --bg-color: #0b0d17;
+            --panel-bg: rgba(20, 24, 40, 0.9);
+            --text-color: #e0e6ed;
+            --accent-color: #4facfe;
+            --highlight-color: #00f2fe;
+            --border-color: rgba(255, 255, 255, 0.1);
+            --font-main: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            --tab-active-bg: rgba(79, 172, 254, 0.2);
+            --nebula-accent: #d65db1;
+            --blackhole-accent: #ff3333;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+        }
+
+        /* Layout */
+        #canvas-container {
+            flex-grow: 1;
+            position: relative;
+            background: radial-gradient(circle at center, #1b2735 0%, #090a0f 100%);
+            cursor: move;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        /* Sidebar */
+        aside {
+            width: 380px;
+            background: var(--panel-bg);
+            backdrop-filter: blur(10px);
+            border-left: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            transition: transform 0.3s ease;
+            z-index: 10;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            margin: 20px 20px 5px 20px;
+            background: linear-gradient(to right, var(--accent-color), var(--highlight-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            font-size: 0.85rem;
+            color: #8892b0;
+            margin: 0 20px 20px 20px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            margin: 0 20px 15px 20px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            padding: 4px;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            min-width: 60px; /* Slightly smaller to fit 6 tabs */
+            background: transparent;
+            border: none;
+            color: #8892b0;
+            padding: 6px 4px;
+            cursor: pointer;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .tab-btn.active {
+            background: var(--tab-active-bg);
+            color: #fff;
+            font-weight: bold;
+            box-shadow: 0 0 10px rgba(79, 172, 254, 0.1);
+        }
+
+        /* Controls */
+        .controls {
+            margin: 0 20px 20px 20px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .control-group {
+            margin-bottom: 10px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.8rem;
+            margin-bottom: 5px;
+            color: #aeb8cc;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+            accent-color: var(--accent-color);
+        }
+
+        .toggle-btn {
+            background: transparent;
+            border: 1px solid var(--accent-color);
+            color: var(--accent-color);
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+
+        .toggle-btn:hover, .toggle-btn.active {
+            background: var(--accent-color);
+            color: white;
+        }
+
+        /* List Container (Scrollable) */
+        .list-container {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 0 10px 20px 10px;
+        }
+
+        .list-section-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            color: #666;
+            margin: 15px 10px 5px 10px;
+            letter-spacing: 1px;
+        }
+
+        .planet-list {
+            list-style: none;
+        }
+
+        .planet-item {
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 2px;
+        }
+
+        .planet-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .planet-item.active {
+            background: var(--tab-active-bg);
+            border-left: 3px solid var(--accent-color);
+        }
+
+        /* Specific active color for Nebula tab */
+        .planet-item.active.nebula-style {
+            border-left-color: var(--nebula-accent);
+            background: rgba(214, 93, 177, 0.15);
+        }
+
+        /* Specific active color for Black Holes */
+        .planet-item.active.blackhole-style {
+            border-left-color: var(--blackhole-accent);
+            background: rgba(255, 51, 51, 0.15);
+        }
+        
+        /* Specific active color for Moons */
+        .planet-item.active.moon-style {
+            border-left-color: #aeb8cc;
+            background: rgba(174, 184, 204, 0.15);
+        }
+
+        .planet-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        
+        /* Specific shape for Nebula items */
+        .planet-dot.nebula-dot {
+            border-radius: 3px;
+            box-shadow: 0 0 5px currentColor;
+        }
+
+        /* Shape for Black Hole items */
+        .planet-dot.blackhole-dot {
+            border: 2px solid #fff;
+            background-color: #000;
+            box-shadow: 0 0 5px #fff;
+        }
+
+        /* Shape for Moon items */
+        .planet-dot.moon-dot {
+            border-radius: 50%;
+            background-color: #888;
+            box-shadow: inset -2px -2px 4px rgba(0,0,0,0.5);
+        }
+
+        /* Details View */
+        #details-view {
+            display: none;
+            padding: 20px;
+            background: rgba(0,0,0,0.2);
+            border-top: 1px solid var(--border-color);
+            animation: slideUp 0.3s ease;
+        }
+
+        #details-view.visible {
+            display: block;
+        }
+
+        .detail-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .detail-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        .detail-title h2 {
+            font-size: 1.4rem;
+            color: var(--highlight-color);
+        }
+
+        .detail-type {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #8892b0;
+        }
+
+        .detail-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+            font-size: 0.85rem;
+        }
+
+        .stat-box {
+            background: rgba(0,0,0,0.2);
+            padding: 8px;
+            border-radius: 4px;
+        }
+
+        .stat-label {
+            color: #8892b0;
+            font-size: 0.7rem;
+            display: block;
+        }
+
+        .detail-desc {
+            font-size: 0.9rem;
+            line-height: 1.5;
+            color: #ccd6f6;
+            margin-bottom: 10px;
+        }
+
+        .fact-tag {
+            display: inline-block;
+            background: rgba(255, 193, 7, 0.15);
+            color: #ffc107;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.7rem;
+            margin-right: 5px;
+            margin-bottom: 5px;
+        }
+
+        .close-details {
+            display: block;
+            width: 100%;
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: #fff;
+            padding: 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        .close-details:hover { background: rgba(255,255,255,0.2); }
+
+        /* Tooltip */
+        #tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            border: 1px solid var(--border-color);
+            z-index: 100;
+            transform: translate(-50%, -150%);
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            aside { width: 100%; height: 50%; border-left: none; border-top: 1px solid var(--border-color); }
+            #canvas-container { height: 50%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container">
+        <canvas id="solarCanvas"></canvas>
+        <div id="tooltip">Object Name</div>
+    </div>
+
+    <aside>
+        <h1>Solar System</h1>
+        <p class="subtitle">Interactive 2D Explorer</p>
+
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="planets">Planets</button>
+            <button class="tab-btn" data-tab="dwarfs">Dwarfs</button>
+            <button class="tab-btn" data-tab="moons">Moons</button>
+            <button class="tab-btn" data-tab="stars">Stars</button>
+            <button class="tab-btn" data-tab="nebulae">Nebulae</button>
+            <button class="tab-btn" data-tab="blackholes">Black Holes</button>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <label for="speedRange">Simulation Speed</label>
+                <input type="range" id="speedRange" min="0" max="5" step="0.1" value="1">
+            </div>
+            <div class="control-group" style="display: flex; gap: 10px;">
+                <button id="toggleOrbits" class="toggle-btn active">Orbits</button>
+                <button id="toggleLabels" class="toggle-btn active">Labels</button>
+            </div>
+        </div>
+
+        <div class="list-container">
+            <div id="list-planets">
+                <!-- Populated via JS -->
+            </div>
+            <div id="list-dwarfs" style="display:none;">
+                <!-- Populated via JS -->
+            </div>
+            <div id="list-moons" style="display:none;">
+                <!-- Populated via JS -->
+            </div>
+            <div id="list-stars" style="display:none;">
+                <!-- Populated via JS -->
+            </div>
+            <div id="list-nebulae" style="display:none;">
+                <!-- Populated via JS -->
+            </div>
+            <div id="list-blackholes" style="display:none;">
+                <!-- Populated via JS -->
+            </div>
+        </div>
+
+        <div id="details-view">
+            <div class="detail-header">
+                <div id="detailIcon" class="detail-icon"></div>
+                <div class="detail-title">
+                    <h2 id="detailName">Earth</h2>
+                    <span id="detailType" class="detail-type">Terrestrial Planet</span>
+                </div>
+            </div>
+            <div class="detail-stats">
+                <div class="stat-box">
+                    <span class="stat-label">Orbit Time</span>
+                    <span id="statOrbit">365 days</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Dist. from Sun</span>
+                    <span id="statDist">1 AU</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Temp</span>
+                    <span id="statTemp">15°C</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Moons</span>
+                    <span id="statMoons">1</span>
+                </div>
+            </div>
+            <div class="detail-desc" id="detailDesc">
+                Description goes here.
+            </div>
+            <div id="detailTags"></div>
+            <button class="close-details" id="closeDetailsBtn">Close Info</button>
+        </div>
+    </aside>
+
+<script>
+/**
+ * Data Configuration
+ */
+
+const PLANETS = [
+    {
+        id: 'sun',
+        name: 'The Sun',
+        category: 'star',
+        type: 'Star',
+        color: '#FDB813',
+        glow: '#ff6600',
+        radius: 35,
+        distance: 0,
+        speed: 0,
+        orbitColor: 'transparent',
+        desc: "The Boss. Contains 99.8% of the solar system’s mass. Core temp is ~15 million °C.",
+        stats: { temp: '5,500°C (Surf)', orbit: 'N/A', dist: '0 AU', moons: 'N/A' },
+        tags: ['Solar Wind', 'Solar Flares', 'Boss'],
+        features: { sun: true }
+    },
+    {
+        id: 'mercury',
+        name: 'Mercury',
+        category: 'planet',
+        type: 'Terrestrial',
+        color: '#A5A5A5',
+        radius: 6,
+        distance: 60,
+        speed: 4.1,
+        orbitColor: '#333',
+        desc: "Closest to the Sun. No atmosphere. Huge temperature swings.",
+        stats: { temp: '-173 to 427°C', orbit: '88 days', dist: '0.39 AU', moons: '0' },
+        tags: ['No Atmosphere', 'Fastest'],
+        features: { rocky: true }
+    },
+    {
+        id: 'venus',
+        name: 'Venus',
+        category: 'planet',
+        type: 'Terrestrial',
+        color: '#E3BB76',
+        radius: 9,
+        distance: 90,
+        speed: 1.6,
+        orbitColor: '#444',
+        desc: "Thick toxic atmosphere. Hottest planet. Rotates backwards.",
+        stats: { temp: '462°C', orbit: '225 days', dist: '0.72 AU', moons: '0' },
+        tags: ['Toxic', 'Retrograde Rotation'],
+        features: { rocky: true }
+    },
+    {
+        id: 'earth',
+        name: 'Earth',
+        category: 'planet',
+        type: 'Terrestrial',
+        color: '#22A6B3',
+        radius: 9.5,
+        distance: 130,
+        speed: 1,
+        orbitColor: '#4facfe',
+        desc: "The only known planet with life. Has 1 Moon.",
+        stats: { temp: '15°C (Avg)', orbit: '365 days', dist: '1 AU', moons: '1' },
+        tags: ['Life', 'Water'],
+        features: { rocky: true }
+    },
+    {
+        id: 'mars',
+        name: 'Mars',
+        category: 'planet',
+        type: 'Terrestrial',
+        color: '#FF6B6B',
+        radius: 7,
+        distance: 170,
+        speed: 0.53,
+        orbitColor: '#555',
+        desc: "The Red Planet (iron oxide). Thin atmosphere. 2 tiny moons.",
+        stats: { temp: '-63°C', orbit: '687 days', dist: '1.52 AU', moons: '2' },
+        tags: ['Red Planet', 'Rovers'],
+        features: { rocky: true }
+    },
+    {
+        id: 'jupiter',
+        name: 'Jupiter',
+        category: 'planet',
+        type: 'Gas Giant',
+        color: '#D9A066',
+        radius: 22,
+        distance: 280,
+        speed: 0.08,
+        orbitColor: '#666',
+        desc: "Largest planet. Great Red Spot. Tons of moons.",
+        stats: { temp: '-108°C', orbit: '12 years', dist: '5.2 AU', moons: '90+' },
+        tags: ['Largest', 'Great Red Spot'],
+        features: { gas: true }
+    },
+    {
+        id: 'saturn',
+        name: 'Saturn',
+        category: 'planet',
+        type: 'Gas Giant',
+        color: '#E0C896',
+        radius: 19,
+        distance: 360,
+        speed: 0.03,
+        orbitColor: '#777',
+        desc: "Famous rings. Less dense than water.",
+        stats: { temp: '-139°C', orbit: '29 years', dist: '9.5 AU', moons: '146+' },
+        tags: ['Rings', 'Titan'],
+        features: { gas: true, rings: { inner: 24, outer: 32, color: 'rgba(200, 180, 140, 0.6)' } }
+    },
+    {
+        id: 'uranus',
+        name: 'Uranus',
+        category: 'planet',
+        type: 'Ice Giant',
+        color: '#7DE2F7',
+        radius: 14,
+        distance: 430,
+        speed: 0.01,
+        orbitColor: '#888',
+        desc: "Rotates on its side (98° tilt!!). Blue-green (methane).",
+        stats: { temp: '-197°C', orbit: '84 years', dist: '19.2 AU', moons: '27' },
+        tags: ['Tilted 98°', 'Ice Giant'],
+        features: { ice: true, tilt: true }
+    },
+    {
+        id: 'neptune',
+        name: 'Neptune',
+        category: 'planet',
+        type: 'Ice Giant',
+        color: '#3E54E8',
+        radius: 13.5,
+        distance: 490,
+        speed: 0.006,
+        orbitColor: '#888',
+        desc: "Deep blue. Strongest winds in solar system.",
+        stats: { temp: '-201°C', orbit: '165 years', dist: '30.1 AU', moons: '14' },
+        tags: ['Windy', 'Deep Blue'],
+        features: { ice: true }
+    }
+];
+
+// DWARF PLANETS
+const DWARFS = [
+    {
+        id: 'ceres',
+        name: 'Ceres',
+        category: 'dwarf',
+        type: 'Dwarf Planet',
+        color: '#8B7D7B',
+        radius: 4,
+        distance: 210,
+        speed: 0.3,
+        orbitColor: '#444',
+        desc: "The largest object in the asteroid belt. Has a mysterious bright spot in Occator Crater.",
+        stats: { temp: '-105°C', orbit: '4.6 years', dist: '2.77 AU', moons: '0' },
+        tags: ['Asteroid Belt', 'Bright Spots'],
+        features: { rocky: true }
+    },
+    {
+        id: 'pluto',
+        name: 'Pluto',
+        category: 'dwarf',
+        type: 'Dwarf Planet',
+        color: '#D6C6A9',
+        radius: 5,
+        distance: 650,
+        speed: 0.004,
+        orbitColor: '#555',
+        desc: "Once the 9th planet. Has a heart-shaped glacier.",
+        stats: { temp: '-229°C', orbit: '248 years', dist: '39.5 AU', moons: '5' },
+        tags: ['Demoted', 'Heart Shape'],
+        features: { rocky: true }
+    },
+    {
+        id: 'eris',
+        name: 'Eris',
+        category: 'dwarf',
+        type: 'Dwarf Planet',
+        color: '#F0F0F0',
+        radius: 4.8,
+        distance: 720,
+        speed: 0.003,
+        orbitColor: '#666',
+        desc: "One of the largest known dwarf planets. Its discovery led to Pluto's reclassification.",
+        stats: { temp: '-243°C', orbit: '558 years', dist: '67.7 AU', moons: '1' },
+        tags: ['Massive', 'Far Out'],
+        features: { icy: true }
+    },
+    {
+        id: 'haumea',
+        name: 'Haumea',
+        category: 'dwarf',
+        type: 'Dwarf Planet',
+        color: '#C2D6D6',
+        radius: 4,
+        distance: 680,
+        speed: 0.0035,
+        orbitColor: '#666',
+        desc: "Shaped like a football due to its fast rotation. Has a ring system!",
+        stats: { temp: '-241°C', orbit: '285 years', dist: '43.1 AU', moons: '2' },
+        tags: ['Football Shape', 'Ring System'],
+        features: { icy: true }
+    },
+    {
+        id: 'makemake',
+        name: 'Makemake',
+        category: 'dwarf',
+        type: 'Dwarf Planet',
+        color: '#A67B5B',
+        radius: 4.2,
+        distance: 700,
+        speed: 0.0032,
+        orbitColor: '#666',
+        desc: "One of the brightest objects in the Kuiper Belt. Named after a creation deity.",
+        stats: { temp: '-239°C', orbit: '309 years', dist: '45.8 AU', moons: '1' },
+        tags: ['Bright', 'Kuiper Belt'],
+        features: { icy: true }
+    }
+];
+
+// MAJOR MOONS
+const MOONS = [
+    {
+        id: 'moon',
+        name: 'The Moon',
+        parent: 'earth',
+        category: 'moon',
+        type: 'Rocky Moon',
+        color: '#C0C0C0',
+        radius: 3,
+        distance: 145, // Earth is 130, this makes it orbit Earth
+        speed: 12, // Faster than planet
+        orbitColor: 'rgba(255,255,255,0.1)',
+        desc: "Earth's only natural satellite. Controls tides.",
+        stats: { temp: '-173 to 127°C', orbit: '27 days', dist: '0.0025 AU', moons: '0' },
+        tags: ['Tides', 'Apollo'],
+        features: { rocky: true, parentDistance: 130 } // Helper for visual offset
+    },
+    {
+        id: 'io',
+        name: 'Io',
+        parent: 'jupiter',
+        category: 'moon',
+        type: 'Volcanic Moon',
+        color: '#F4D03F',
+        radius: 3,
+        distance: 285,
+        speed: 15,
+        orbitColor: 'rgba(255,255,255,0.1)',
+        desc: "Most volcanically active body in the solar system.",
+        stats: { temp: '-143°C', orbit: '1.77 days', dist: '0.0028 AU', moons: '0' },
+        tags: ['Volcanoes', 'Sulfur'],
+        features: { rocky: true, parentDistance: 280 }
+    },
+    {
+        id: 'europa',
+        name: 'Europa',
+        parent: 'jupiter',
+        category: 'moon',
+        type: 'Ice Moon',
+        color: '#AED6F1',
+        radius: 2.8,
+        distance: 290,
+        speed: 13,
+        orbitColor: 'rgba(255,255,255,0.1)',
+        desc: "Ice-covered surface. High potential for life in subsurface ocean.",
+        stats: { temp: '-171°C', orbit: '3.55 days', dist: '0.0045 AU', moons: '0' },
+        tags: ['Ocean', 'Alien Life?'],
+        features: { icy: true, parentDistance: 280 }
+    },
+    {
+        id: 'ganymede',
+        name: 'Ganymede',
+        parent: 'jupiter',
+        category: 'moon',
+        type: 'Rocky/Ice Moon',
+        color: '#BDC3C7',
+        radius: 4,
+        distance: 295,
+        speed: 11,
+        orbitColor: 'rgba(255,255,255,0.1)',
+        desc: "Largest moon in the solar system. Has its own magnetic field.",
+        stats: { temp: '-163°C', orbit: '7.15 days', dist: '0.0071 AU', moons: '0' },
+        tags: ['Largest Moon', 'Magnetic'],
+        features: { rocky: true, parentDistance: 280 }
+    },
+    {
+        id: 'callisto',
+        name: 'Callisto',
+        parent: 'jupiter',
+        category: 'moon',
+        type: 'Rocky Moon',
+        color: '#7F8C8D',
+        radius: 3.8,
+        distance: 305,
+        speed: 9,
+        orbitColor: 'rgba(255,255,255,0.1)',
+        desc: "Most heavily cratered object in the solar system.",
+        stats: { temp: '-193°C', orbit: '16.7 days', dist: '0.0126 AU', moons: '0' },
+        tags: ['Craters', 'Old Surface'],
+        features: { rocky: true, parentDistance: 280 }
+    },
+    {
+        id: 'titan',
+        name: 'Titan',
+        parent: 'saturn',
+        category: 'moon',
+        type: 'Thick Atmosphere',
+        color: '#D35400',
+        radius: 3.5,
+        distance: 365,
+        speed: 8,
+        orbitColor: 'rgba(255,255,255,0.1)',
+        desc: "Only moon with a dense atmosphere. Has liquid methane lakes.",
+        stats: { temp: '-179°C', orbit: '15.9 days', dist: '0.0081 AU', moons: '0' },
+        tags: ['Methane Lakes', 'Atmosphere'],
+        features: { gas: true, parentDistance: 360 }
+    },
+    {
+        id: 'enceladus',
+        name: 'Enceladus',
+        parent: 'saturn',
+        category: 'moon',
+        type: 'Ice Moon',
+        color: '#F7DC6F',
+        radius: 2,
+        distance: 368,
+        speed: 18,
+        orbitColor: 'rgba(255,255,255,0.1)',
+        desc: "Shoots water ice geysers into space.",
+        stats: { temp: '-201°C', orbit: '1.37 days', dist: '0.0002 AU', moons: '0' },
+        tags: ['Geysers', 'Habitable?'],
+        features: { icy: true, parentDistance: 360 }
+    },
+    {
+        id: 'triton',
+        name: 'Triton',
+        parent: 'neptune',
+        category: 'moon',
+        type: 'Captured Moon',
+        color: '#E8DAEF',
+        radius: 2.8,
+        distance: 495,
+        speed: 7,
+        orbitColor: 'rgba(255,255,255,0.1)',
+        desc: "Orbits backwards (retrograde). Likely a captured Kuiper belt object.",
+        stats: { temp: '-235°C', orbit: '5.8 days', dist: '0.0023 AU', moons: '0' },
+        tags: ['Retrograde', 'Captured'],
+        features: { icy: true, parentDistance: 490 }
+    },
+    {
+        id: 'phobos',
+        name: 'Phobos',
+        parent: 'mars',
+        category: 'moon',
+        type: 'Irregular',
+        color: '#5D4037',
+        radius: 1.5,
+        distance: 175,
+        speed: 25,
+        orbitColor: 'rgba(255,255,255,0.1)',
+        desc: "Largest moon of Mars. Orbits very close to the planet.",
+        stats: { temp: '-4°C', orbit: '0.3 days', dist: '0.00006 AU', moons: '0' },
+        tags: ['Close Orbit', 'Doomed'],
+        features: { rocky: true, parentDistance: 170 }
+    },
+    {
+        id: 'deimos',
+        name: 'Deimos',
+        parent: 'mars',
+        category: 'moon',
+        type: 'Irregular',
+        color: '#8D6E63',
+        radius: 1.2,
+        distance: 178,
+        speed: 22,
+        orbitColor: 'rgba(255,255,255,0.1)',
+        desc: "Smaller moon of Mars. Very smooth surface.",
+        stats: { temp: '-40°C', orbit: '1.26 days', dist: '0.00015 AU', moons: '0' },
+        tags: ['Smooth', 'Escape Velocity'],
+        features: { rocky: true, parentDistance: 170 }
+    }
+];
+
+// STARS (The Sun is NOT in this list)
+const STARS = [
+    {
+        id: 'proxima_centauri',
+        name: 'Proxima Centauri',
+        category: 'star',
+        type: 'Red Dwarf',
+        color: '#FF4500',
+        glow: '#8b0000',
+        radius: 8,
+        distance: -300,
+        speed: 0,
+        angle: 0.5,
+        orbitColor: 'transparent',
+        desc: "The closest known star to the Sun. A small red dwarf.",
+        stats: { temp: '3,042 K', orbit: 'N/A', dist: '4.24 ly', moons: 'N/A' },
+        tags: ['Closest Star', 'Red Dwarf'],
+        features: { star: true, twinkle: true }
+    },
+    {
+        id: 'alpha_centauri_a',
+        name: 'Alpha Centauri A',
+        category: 'star',
+        type: 'Yellow Dwarf',
+        color: '#FFFACD',
+        glow: '#ffcc00',
+        radius: 12,
+        distance: -350,
+        speed: 0,
+        angle: 0.8,
+        orbitColor: 'transparent',
+        desc: "The largest member of the Alpha Centauri system. Very similar to the Sun.",
+        stats: { temp: '5,790 K', orbit: 'N/A', dist: '4.37 ly', moons: 'N/A' },
+        tags: ['Binary System', 'Solar Twin'],
+        features: { star: true, twinkle: true }
+    },
+    {
+        id: 'betelgeuse',
+        name: 'Betelgeuse',
+        category: 'star',
+        type: 'Red Supergiant',
+        color: '#FF6347',
+        glow: '#ff0000',
+        radius: 25,
+        distance: -550,
+        speed: 0,
+        angle: 2.5,
+        orbitColor: 'transparent',
+        desc: "A massive red supergiant in the constellation Orion. It will explode as a supernova.",
+        stats: { temp: '3,500 K', orbit: 'N/A', dist: '642 ly', moons: 'N/A' },
+        tags: ['Supergiant', 'Orion', 'Variable Star'],
+        features: { star: true, twinkle: true, slowPulse: true }
+    },
+    {
+        id: 'rigel',
+        name: 'Rigel',
+        category: 'star',
+        type: 'Blue Supergiant',
+        color: '#87CEFA',
+        glow: '#00bfff',
+        radius: 18,
+        distance: -500,
+        speed: 0,
+        angle: 3.0,
+        orbitColor: 'transparent',
+        desc: "The brightest star in Orion. Extremely luminous and hot.",
+        stats: { temp: '12,100 K', orbit: 'N/A', dist: '860 ly', moons: 'N/A' },
+        tags: ['Blue Supergiant', 'Orion', 'Bright'],
+        features: { star: true, twinkle: true }
+    },
+    {
+        id: 'sirius_a',
+        name: 'Sirius A',
+        category: 'star',
+        type: 'Main Sequence',
+        color: '#E0FFFF',
+        glow: '#ffffff',
+        radius: 14,
+        distance: -400,
+        speed: 0,
+        angle: 1.2,
+        orbitColor: 'transparent',
+        desc: "The brightest star in Earth's night sky.",
+        stats: { temp: '9,940 K', orbit: 'N/A', dist: '8.6 ly', moons: 'N/A' },
+        tags: ['Brightest Star', 'Canis Major'],
+        features: { star: true, twinkle: true }
+    },
+    {
+        id: 'vega',
+        name: 'Vega',
+        category: 'star',
+        type: 'Main Sequence',
+        color: '#B0E0E6',
+        glow: '#e0ffff',
+        radius: 11,
+        distance: -450,
+        speed: 0,
+        angle: 1.8,
+        orbitColor: 'transparent',
+        desc: "A relatively close star. It was once the northern pole star.",
+        stats: { temp: '9,602 K', orbit: 'N/A', dist: '25 ly', moons: 'N/A' },
+        tags: ['Summer Triangle', 'Former North Star'],
+        features: { star: true, twinkle: true }
+    }
+];
+
+// NEBULAE
+const NEBULAE = [
+    {
+        id: 'crab_nebula',
+        name: 'Crab Nebula',
+        category: 'nebula',
+        type: 'Supernova Remnant',
+        color: '#FF7F50',
+        glow: '#ff4500',
+        radius: 30,
+        distance: -800,
+        speed: 0,
+        angle: 4,
+        orbitColor: 'transparent',
+        desc: "A supernova remnant in the constellation of Taurus. The explosion was seen on Earth in 1054 AD.",
+        stats: { temp: 'N/A', orbit: 'N/A', dist: '6,500 ly', moons: 'N/A' },
+        tags: ['Supernova', 'Pulsar', '1054 AD'],
+        features: { nebula: true, cloudColor: ['#ff4500', '#ff7f50', '#ffd700'] }
+    },
+    {
+        id: 'orion_nebula',
+        name: 'Orion Nebula',
+        category: 'nebula',
+        type: 'Diffuse Nebula',
+        color: '#9370DB',
+        glow: '#4b0082',
+        radius: 45,
+        distance: -900,
+        speed: 0,
+        angle: 5,
+        orbitColor: 'transparent',
+        desc: "A diffuse nebula situated in the Milky Way, being south of Orion's Belt. A stellar nursery.",
+        stats: { temp: '10,000 K (Gas)', orbit: 'N/A', dist: '1,344 ly', moons: 'N/A' },
+        tags: ['Stellar Nursery', 'Orion', 'Bright'],
+        features: { nebula: true, cloudColor: ['#9370db', '#00bfff', '#ff69b4'] }
+    },
+    {
+        id: 'pillars_of_creation',
+        name: 'Pillars of Creation',
+        category: 'nebula',
+        type: 'Eagle Nebula',
+        color: '#483D8B',
+        glow: '#000000',
+        radius: 35,
+        distance: -950,
+        speed: 0,
+        angle: 5.5,
+        orbitColor: 'transparent',
+        desc: "A photograph taken by the Hubble Telescope. Columns of interstellar gas and dust.",
+        stats: { temp: 'N/A', orbit: 'N/A', dist: '6,500-7,000 ly', moons: 'N/A' },
+        tags: ['Eagle Nebula', 'Iconic Photo', 'Star Formation'],
+        features: { nebula: true, cloudColor: ['#483d8b', '#8b4513', '#daa520'] }
+    },
+    {
+        id: 'ring_nebula',
+        name: 'Ring Nebula',
+        category: 'nebula',
+        type: 'Planetary Nebula',
+        color: '#00CED1',
+        glow: '#00ffff',
+        radius: 20,
+        distance: -850,
+        speed: 0,
+        angle: 2.2,
+        orbitColor: 'transparent',
+        desc: "A planetary nebula in the northern constellation of Lyra. A shell of ionized gas.",
+        stats: { temp: 'N/A', orbit: 'N/A', dist: '2,000 ly', moons: 'N/A' },
+        tags: ['Planetary Nebula', 'Lyra', 'Ring Shape'],
+        features: { nebula: true, cloudColor: ['#00ced1', '#7fffd4', '#ffffff'] }
+    },
+    {
+        id: 'carina_nebula',
+        name: 'Carina Nebula',
+        category: 'nebula',
+        type: 'Diffuse Nebula',
+        color: '#FF1493',
+        glow: '#ff69b4',
+        radius: 50,
+        distance: -1000,
+        speed: 0,
+        angle: 6,
+        orbitColor: 'transparent',
+        desc: "One of the largest diffuse nebulae in our sky. Contains the massive star Eta Carinae.",
+        stats: { temp: 'N/A', orbit: 'N/A', dist: '8,500 ly', moons: 'N/A' },
+        tags: ['Massive', 'Eta Carinae', 'Star Formation'],
+        features: { nebula: true, cloudColor: ['#ff1493', '#ff6347', '#ffa07a'] }
+    }
+];
+
+// BLACK HOLES
+const BLACKHOLES = [
+    {
+        id: 'sagittarius_a',
+        name: 'Sagittarius A*',
+        category: 'blackhole',
+        type: 'Supermassive Black Hole',
+        color: '#000000',
+        glow: '#FF4500', // Accretion disk color
+        radius: 15,
+        distance: -1200, // Far away visual
+        speed: 0,
+        angle: 7,
+        orbitColor: 'transparent',
+        desc: "The supermassive black hole at the Galactic Center of the Milky Way. 4 million solar masses.",
+        stats: { temp: 'N/A', orbit: 'N/A', dist: '26,000 ly', moons: 'N/A' },
+        tags: ['Galactic Center', 'Milky Way', 'Supermassive'],
+        features: { blackhole: true, accretionColor: '#ff8c00' }
+    },
+    {
+        id: 'cygnus_x1',
+        name: 'Cygnus X-1',
+        category: 'blackhole',
+        type: 'Stellar Black Hole',
+        color: '#000000',
+        glow: '#FFFFFF',
+        radius: 6,
+        distance: -1350,
+        speed: 0,
+        angle: 8,
+        orbitColor: 'transparent',
+        desc: "One of the strongest X-ray sources seen from Earth. First widely accepted black hole.",
+        stats: { temp: 'N/A', orbit: 'N/A', dist: '6,070 ly', moons: 'N/A' },
+        tags: ['X-Ray Source', 'Stellar Mass'],
+        features: { blackhole: true, accretionColor: '#add8e6' }
+    },
+    {
+        id: 'm87',
+        name: 'M87*',
+        category: 'blackhole',
+        type: 'Supermassive Black Hole',
+        color: '#000000',
+        glow: '#FFD700',
+        radius: 20,
+        distance: -1500,
+        speed: 0,
+        angle: 9,
+        orbitColor: 'transparent',
+        desc: "Famous for the first direct image of a black hole shadow. Located in Messier 87 galaxy.",
+        stats: { temp: 'N/A', orbit: 'N/A', dist: '53.5 Mly', moons: 'N/A' },
+        tags: ['First Photo', 'Supermassive', 'M87 Galaxy'],
+        features: { blackhole: true, accretionColor: '#ffd700' }
+    },
+    {
+        id: 'ton_618',
+        name: 'TON 618',
+        category: 'blackhole',
+        type: 'Ultramassive Black Hole',
+        color: '#000000',
+        glow: '#9400D3',
+        radius: 25,
+        distance: -1800,
+        speed: 0,
+        angle: 10,
+        orbitColor: 'transparent',
+        desc: "An incredibly massive black hole with 66 billion solar masses. One of the most massive known.",
+        stats: { temp: 'N/A', orbit: 'N/A', dist: '10.4 Gly', moons: 'N/A' },
+        tags: ['Ultramassive', '66 Billion Suns', 'Quasar'],
+        features: { blackhole: true, accretionColor: '#9400d3' }
+    }
+];
+
+const BODIES = [...PLANETS, ...DWARFS, ...MOONS, ...STARS, ...NEBULAE, ...BLACKHOLES];
+
+// App State
+const state = {
+    speedMultiplier: 1,
+    showOrbits: true,
+    showLabels: true,
+    selectedId: null,
+    zoom: 1,
+    offsetX: 0,
+    offsetY: 0,
+    dragging: false,
+    lastMouseX: 0,
+    lastMouseY: 0,
+    bodies: [] 
+};
+
+// Canvas Setup
+const canvas = document.getElementById('solarCanvas');
+const ctx = canvas.getContext('2d');
+const container = document.getElementById('canvas-container');
+const tooltip = document.getElementById('tooltip');
+
+function resize() {
+    canvas.width = container.clientWidth;
+    canvas.height = container.clientHeight;
+    state.offsetX = canvas.width / 2;
+    state.offsetY = canvas.height / 2;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Celestial Body Class
+class CelestialBody {
+    constructor(data) {
+        this.data = data;
+        this.angle = Math.random() * Math.PI * 2;
+        this.particles = [];
+        this.twinklePhase = Math.random() * Math.PI * 2;
+        
+        if (data.features.nebula) {
+            // Create gas cloud particles
+            for(let i=0; i<60; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const r = Math.random() * data.radius;
+                this.particles.push({
+                    r: r,
+                    a: angle,
+                    size: Math.random() * 15 + 5,
+                    color: data.features.cloudColor[Math.floor(Math.random() * data.features.cloudColor.length)],
+                    speedOffset: Math.random() * 0.005
+                });
+            }
+        }
+        
+        if (data.features.blackhole) {
+            // Create accretion disk particles
+            for(let i=0; i<80; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                // Disk is flat, but we view from slight angle in 2D so we use ellipse-like spread
+                // For 2D simple view, just a ring
+                const r = (data.radius * 1.5) + Math.random() * (data.radius * 2); 
+                this.particles.push({
+                    r: r,
+                    a: angle,
+                    size: Math.random() * 2,
+                    speedOffset: (0.02 / (r/10)) // Inner orbits faster
+                });
+            }
+        }
+    }
+
+    update() {
+        // Special logic for Moons: They need to follow their parent's position
+        let parentX = state.offsetX;
+        let parentY = state.offsetY;
+        
+        if (this.data.category === 'moon' && this.data.features.parentDistance) {
+            // Find parent body object to get its current position (if possible) or calc it
+            // Since this is a simple visualizer, we calculate parent position based on static data angle
+            // NOTE: This is a simplified orbit. In a real physics engine, we'd reference the parent object directly.
+            // Here, we'll just orbit the sun at the parent's distance, plus the moon's offset.
+            
+            // Find parent in data array
+            const parent = BODIES.find(b => b.id === this.data.parent);
+            if (parent && parent.category !== 'moon') {
+                // Parent angle logic matches the main planet update logic
+                // We approximate parent angle or store it on parent instance. 
+                // To keep it simple without complex object linking:
+                // We assume parent updates normally. We will calculate moon position relative to sun
+                // but offset by parent's orbit.
+            }
+        }
+
+        if(this.data.distance > 0) {
+            this.angle += (this.data.speed * 0.005) * state.speedMultiplier;
+        }
+        
+        this.twinklePhase += 0.05;
+        
+        if (this.data.features.nebula) {
+            this.particles.forEach(p => {
+                p.a += p.speedOffset * state.speedMultiplier;
+            });
+        }
+
+        if (this.data.features.blackhole) {
+            this.particles.forEach(p => {
+                p.a -= p.speedOffset * state.speedMultiplier; // Accretion disk spins one way
+            });
+        }
+    }
+
+    draw(ctx) {
+        const cx = state.offsetX;
+        const cy = state.offsetY;
+        
+        // Position logic
+        let x, y;
+
+        // --- MOON ORBIT LOGIC ---
+        if (this.data.category === 'moon') {
+            // Find parent instance to get its actual current screen position
+            // This requires looking up the parent object in the state.bodies array
+            const parentBody = state.bodies.find(b => b.data.id === this.data.parent);
+            
+            if (parentBody) {
+                // Orbit around the parent's current screen position
+                const relDist = (this.data.distance - this.data.features.parentDistance) * state.zoom * 3; // Scale up moon distance for visibility
+                x = parentBody.screenX + Math.cos(this.angle) * relDist;
+                y = parentBody.screenY + Math.sin(this.angle) * relDist;
+                
+                // Draw small orbit around parent
+                if (state.showOrbits) {
+                    ctx.beginPath();
+                    ctx.arc(parentBody.screenX, parentBody.screenY, relDist, 0, Math.PI * 2);
+                    ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+            } else {
+                // Fallback if parent not found (shouldn't happen)
+                x = cx + Math.cos(this.angle) * (this.data.distance * state.zoom);
+                y = cy + Math.sin(this.angle) * (this.data.distance * state.zoom);
+            }
+        }
+        // --- BACKGROUND OBJECTS (Stars, Nebulae, Black Holes) ---
+        else if (this.data.distance < 0) {
+            x = cx + Math.cos(this.data.angle) * (Math.abs(this.data.distance) * state.zoom);
+            y = cy + Math.sin(this.data.angle) * (Math.abs(this.data.distance) * state.zoom);
+        } 
+        // --- PLANETARY ORBITS ---
+        else {
+            x = cx + Math.cos(this.angle) * (this.data.distance * state.zoom);
+            y = cy + Math.sin(this.angle) * (this.data.distance * state.zoom);
+            
+            // Draw Orbit Path
+            if (state.showOrbits) {
+                ctx.beginPath();
+                ctx.arc(cx, cy, this.data.distance * state.zoom, 0, Math.PI * 2);
+                ctx.strokeStyle = this.data.orbitColor || '#333';
+                ctx.lineWidth = 1;
+                ctx.globalAlpha = 0.3;
+                ctx.stroke();
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        ctx.save();
+        ctx.translate(x, y);
+
+        // Selection Halo
+        if (state.selectedId === this.data.id) {
+            let haloSize = (this.data.radius * state.zoom) + 8;
+            if (this.data.category === 'nebula' || this.data.category === 'blackhole') {
+                haloSize = (this.data.radius * state.zoom) + 20;
+            }
+            
+            ctx.beginPath();
+            ctx.arc(0, 0, haloSize, 0, Math.PI * 2);
+            
+            let haloColor = '#00f2fe';
+            if(this.data.category === 'nebula') haloColor = '#d65db1';
+            if(this.data.category === 'blackhole') haloColor = '#ff3333';
+            
+            ctx.strokeStyle = haloColor;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+
+        // --- DRAW BLACK HOLE ---
+        if (this.data.features.blackhole) {
+            // Draw Accretion Disk (Particles)
+            ctx.globalCompositeOperation = 'lighter';
+            this.particles.forEach(p => {
+                ctx.fillStyle = this.data.features.accretionColor;
+                ctx.globalAlpha = 0.6;
+                ctx.beginPath();
+                // Flatten y slightly for perspective
+                const px = Math.cos(p.a) * (p.r * state.zoom);
+                const py = Math.sin(p.a) * (p.r * state.zoom * 0.8); 
+                ctx.arc(px, py, p.size * state.zoom, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Event Horizon (The Hole)
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.globalAlpha = 1.0;
+            ctx.beginPath();
+            ctx.arc(0, 0, this.data.radius * state.zoom, 0, Math.PI * 2);
+            ctx.fillStyle = '#000';
+            ctx.fill();
+            
+            // Photon ring (Glow edge)
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = this.data.features.accretionColor;
+            ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+        // --- DRAW NEBULA ---
+        else if (this.data.features.nebula) {
+            this.particles.forEach(p => {
+                ctx.globalAlpha = 0.3;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                const px = Math.cos(p.a) * (p.r * state.zoom);
+                const py = Math.sin(p.a) * (p.r * state.zoom);
+                ctx.arc(px, py, p.size * state.zoom, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            
+            const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, this.data.radius * state.zoom);
+            gradient.addColorStop(0, this.data.glow);
+            gradient.addColorStop(1, 'transparent');
+            ctx.fillStyle = gradient;
+            ctx.globalAlpha = 0.4;
+            ctx.beginPath();
+            ctx.arc(0, 0, this.data.radius * state.zoom, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1.0;
+        }
+        // --- DRAW STANDARD BODY (Planets, Stars, Moons) ---
+        else {
+            ctx.beginPath();
+            ctx.arc(0, 0, this.data.radius * state.zoom, 0, Math.PI * 2);
+            ctx.fillStyle = this.data.color;
+            
+            if (this.data.features.sun || this.data.features.star) {
+                let alpha = 1;
+                if(this.data.features.twinkle) {
+                    alpha = 0.7 + Math.sin(this.twinklePhase) * 0.3;
+                }
+                ctx.globalAlpha = alpha;
+                ctx.shadowBlur = this.data.radius * state.zoom * 1.5;
+                ctx.shadowColor = this.data.glow;
+                if(this.data.features.slowPulse) {
+                    const pulse = 1 + Math.sin(Date.now() / 1000) * 0.1;
+                    ctx.scale(pulse, pulse);
+                } else if (this.data.features.sun) {
+                    const pulse = 1 + Math.sin(Date.now() / 200) * 0.05;
+                    ctx.scale(pulse, pulse);
+                }
+            } else {
+                ctx.shadowBlur = 0;
+            }
+            
+            ctx.fill();
+            ctx.shadowBlur = 0; 
+            ctx.globalAlpha = 1.0;
+
+            // Rings (Saturn)
+            if (this.data.features.rings) {
+                ctx.save();
+                ctx.rotate(Math.PI / 6); 
+                ctx.beginPath();
+                ctx.ellipse(0, 0, this.data.features.rings.outer * state.zoom, (this.data.features.rings.outer/3) * state.zoom, 0, 0, Math.PI * 2);
+                ctx.strokeStyle = this.data.features.rings.color;
+                ctx.lineWidth = (this.data.features.rings.outer - this.data.features.rings.inner) * state.zoom;
+                ctx.globalAlpha = 0.6;
+                ctx.stroke();
+                ctx.globalAlpha = 1.0;
+                ctx.restore();
+            }
+
+            // Visual flair for specific features
+            if (this.data.features.tilt) {
+                ctx.beginPath();
+                ctx.moveTo(0, -(this.data.radius * state.zoom));
+                ctx.lineTo(0, (this.data.radius * state.zoom));
+                ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+
+            // Sub-moons (Visual only, e.g. for moons of moons - rare, but supported by logic)
+            if (this.data.features.moons) {
+                this.data.features.moons.forEach(moon => {
+                    const moonAngle = this.angle * moon.speed * 10;
+                    const mx = Math.cos(moonAngle) * (moon.dist * state.zoom);
+                    const my = Math.sin(moonAngle) * (moon.dist * state.zoom);
+                    ctx.beginPath();
+                    ctx.arc(mx, my, moon.radius * state.zoom, 0, Math.PI * 2);
+                    ctx.fillStyle = moon.color;
+                    ctx.fill();
+                });
+            }
+        }
+
+        // Labels
+        if (state.showLabels) {
+            let show = false;
+            if (this.data.category === 'planet') show = true;
+            if (this.data.category === 'moon' && state.selectedId) show = true; // Only show moon labels if something is selected (clutter reduction)
+            if (this.data.category === 'star' && (state.selectedId === this.data.id || state.zoom > 1.5)) show = true;
+            if (this.data.category === 'nebula' && (state.selectedId === this.data.id || state.zoom > 1.5)) show = true;
+            if (this.data.category === 'blackhole' && (state.selectedId === this.data.id || state.zoom > 1.5)) show = true;
+            if (this.data.category === 'dwarf' && state.selectedId === this.data.id) show = true;
+
+            if (show) {
+                ctx.fillStyle = '#fff';
+                ctx.font = `12px ${getComputedStyle(document.body).fontFamily}`;
+                ctx.textAlign = 'center';
+                const labelOffset = this.data.radius * state.zoom + 15;
+                ctx.fillText(this.data.name, 0, labelOffset);
+            }
+        }
+
+        ctx.restore();
+        this.screenX = x;
+        this.screenY = y;
+    }
+}
+
+// Initialize bodies
+state.bodies = BODIES.map(b => new CelestialBody(b));
+
+// UI Builder
+function buildUI() {
+    const planetsContainer = document.getElementById('list-planets');
+    const dwarfsContainer = document.getElementById('list-dwarfs');
+    const moonsContainer = document.getElementById('list-moons');
+    const starsContainer = document.getElementById('list-stars');
+    const nebulaContainer = document.getElementById('list-nebulae');
+    const blackholeContainer = document.getElementById('list-blackholes');
+    
+    // Helper to create list items
+    const createItem = (body, typeStyle = '') => {
+        const li = document.createElement('li');
+        li.className = `planet-item ${typeStyle}`;
+        li.dataset.id = body.id;
+        
+        let dotClass = 'planet-dot';
+        if (typeStyle) dotClass += ` ${typeStyle.replace('style', 'dot')}`; // e.g. 'nebula-style' -> 'nebula-dot'
+        
+        li.innerHTML = `
+            <div class="${dotClass}" style="background-color: ${body.color}; ${typeStyle.includes('blackhole') ? 'background-color:black;' : ''} box-shadow: 0 0 5px ${body.color}"></div>
+            <span>${body.name}</span>
+        `;
+        li.addEventListener('click', () => selectBody(body.id));
+        return li;
+    };
+
+    // --- Planets Tab ---
+    const sun = PLANETS.find(b => b.id === 'sun');
+    planetsContainer.appendChild(createItem(sun));
+
+    const inner = PLANETS.filter(b => b.category === 'planet' && b.type === 'Terrestrial');
+    if(inner.length) {
+        const title = document.createElement('div');
+        title.className = 'list-section-title';
+        title.textContent = "Inner Planets";
+        planetsContainer.appendChild(title);
+        inner.forEach(b => planetsContainer.appendChild(createItem(b)));
+    }
+
+    const gas = PLANETS.filter(b => b.category === 'planet' && (b.type === 'Gas Giant' || b.type === 'Ice Giant'));
+    if(gas.length) {
+        const title = document.createElement('div');
+        title.className = 'list-section-title';
+        title.textContent = "Outer Planets";
+        planetsContainer.appendChild(title);
+        gas.forEach(b => planetsContainer.appendChild(createItem(b)));
+    }
+
+    // --- Dwarfs Tab ---
+    DWARFS.forEach(b => dwarfsContainer.appendChild(createItem(b)));
+
+    // --- Moons Tab ---
+    // Group by parent
+    const moonParents = [...new Set(MOONS.map(m => m.parent))];
+    moonParents.forEach(parentId => {
+        const parentName = PLANETS.find(p => p.id === parentId)?.name || parentId;
+        const title = document.createElement('div');
+        title.className = 'list-section-title';
+        title.textContent = `Moons of ${parentName}`;
+        moonsContainer.appendChild(title);
+        
+        const parentMoons = MOONS.filter(m => m.parent === parentId);
+        parentMoons.forEach(b => moonsContainer.appendChild(createItem(b, 'moon-style')));
+    });
+
+    // --- Stars Tab (Sun excluded) ---
+    STARS.forEach(b => starsContainer.appendChild(createItem(b)));
+
+    // --- Nebulae Tab ---
+    NEBULAE.forEach(b => nebulaContainer.appendChild(createItem(b, 'nebula-style')));
+
+    // --- Black Holes Tab ---
+    BLACKHOLES.forEach(b => blackholeContainer.appendChild(createItem(b, 'blackhole-style')));
+}
+
+function selectBody(id) {
+    state.selectedId = id;
+    
+    // Highlight in lists
+    document.querySelectorAll('.planet-item').forEach(el => {
+        el.classList.remove('active');
+        el.classList.remove('nebula-style'); // Reset special classes
+        el.classList.remove('blackhole-style');
+        el.classList.remove('moon-style');
+        
+        if (el.dataset.id === id) {
+            el.classList.add('active');
+            // Re-apply specific style class for active state
+            const data = BODIES.find(b => b.id === id);
+            if(data && data.category === 'nebula') el.classList.add('nebula-style');
+            if(data && data.category === 'blackhole') el.classList.add('blackhole-style');
+            if(data && data.category === 'moon') el.classList.add('moon-style');
+        }
+    });
+
+    const data = BODIES.find(b => b.id === id);
+    const detailsView = document.getElementById('details-view');
+    
+    if (data) {
+        detailsView.classList.add('visible');
+        document.getElementById('detailName').textContent = data.name;
+        document.getElementById('detailType').textContent = data.type;
+        document.getElementById('detailDesc').textContent = data.desc;
+        
+        const icon = document.getElementById('detailIcon');
+        icon.style.backgroundColor = data.color;
+        icon.style.boxShadow = `0 0 15px ${data.color}`;
+        
+        // Handle Icon Shapes
+        if(data.category === 'nebula') {
+            icon.style.borderRadius = '3px';
+        } else if (data.category === 'blackhole') {
+            icon.style.borderRadius = '50%';
+            icon.style.border = '2px solid #fff';
+            icon.style.backgroundColor = '#000';
+            icon.style.boxShadow = `0 0 15px ${data.glow}`;
+        } else {
+            icon.style.borderRadius = '50%';
+            icon.style.border = 'none';
+        }
+        
+        // Stats
+        document.getElementById('statOrbit').textContent = data.stats.orbit;
+        document.getElementById('statDist').textContent = data.stats.dist;
+        document.getElementById('statTemp').textContent = data.stats.temp;
+        document.getElementById('statMoons').textContent = data.stats.moons;
+
+        // Tags
+        const tagContainer = document.getElementById('detailTags');
+        tagContainer.innerHTML = '';
+        if(data.tags) {
+            data.tags.forEach(tag => {
+                const t = document.createElement('span');
+                t.className = 'fact-tag';
+                t.textContent = tag;
+                tagContainer.appendChild(t);
+            });
+        }
+    }
+}
+
+// Tab Switching Logic
+document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        // Update buttons
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        
+        // Update lists
+        const tab = btn.dataset.tab;
+        document.getElementById('list-planets').style.display = tab === 'planets' ? 'block' : 'none';
+        document.getElementById('list-dwarfs').style.display = tab === 'dwarfs' ? 'block' : 'none';
+        document.getElementById('list-moons').style.display = tab === 'moons' ? 'block' : 'none';
+        document.getElementById('list-stars').style.display = tab === 'stars' ? 'block' : 'none';
+        document.getElementById('list-nebulae').style.display = tab === 'nebulae' ? 'block' : 'none';
+        document.getElementById('list-blackholes').style.display = tab === 'blackholes' ? 'block' : 'none';
+    });
+});
+
+document.getElementById('closeDetailsBtn').addEventListener('click', () => {
+    document.getElementById('details-view').classList.remove('visible');
+    state.selectedId = null;
+    document.querySelectorAll('.planet-item').forEach(el => {
+        el.classList.remove('active');
+        el.classList.remove('nebula-style');
+        el.classList.remove('blackhole-style');
+        el.classList.remove('moon-style');
+    });
+});
+
+// Animation Loop
+function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawBackgroundStars();
+    state.bodies.forEach(body => {
+        body.update();
+        body.draw(ctx);
+    });
+    requestAnimationFrame(animate);
+}
+
+// Static background stars (just for aesthetics)
+const bgStars = [];
+for(let i=0; i<300; i++) {
+    bgStars.push({
+        x: Math.random(),
+        y: Math.random(),
+        size: Math.random() * 1.5,
+        opacity: Math.random()
+    });
+}
+
+function drawBackgroundStars() {
+    ctx.fillStyle = '#FFF';
+    bgStars.forEach(star => {
+        ctx.globalAlpha = star.opacity * (0.5 + Math.sin(Date.now() * 0.001 + star.x * 10) * 0.4);
+        ctx.beginPath();
+        ctx.arc(star.x * canvas.width, star.y * canvas.height, star.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+    ctx.globalAlpha = 1.0;
+}
+
+// Interaction Logic
+canvas.addEventListener('mousedown', e => {
+    state.dragging = true;
+    state.lastMouseX = e.clientX;
+    state.lastMouseY = e.clientY;
+    canvas.style.cursor = 'grabbing';
+});
+
+window.addEventListener('mouseup', () => {
+    state.dragging = false;
+    canvas.style.cursor = 'move';
+});
+
+canvas.addEventListener('mousemove', e => {
+    if (state.dragging) {
+        const dx = e.clientX - state.lastMouseX;
+        const dy = e.clientY - state.lastMouseY;
+        state.offsetX += dx;
+        state.offsetY += dy;
+        state.lastMouseX = e.clientX;
+        state.lastMouseY = e.clientY;
+    }
+
+    const rect = canvas.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+
+    let hoveredBody = null;
+    
+    // Reverse loop to check top items first
+    for (let i = state.bodies.length - 1; i >= 0; i--) {
+        const b = state.bodies[i];
+        
+        const dx = mouseX - b.screenX;
+        const dy = mouseY - b.screenY;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        
+        // Dynamic hitbox
+        let hitRadius = (b.data.radius * state.zoom) + 5;
+        if (b.data.category === 'nebula' || b.data.category === 'blackhole') hitRadius = (b.data.radius * state.zoom) + 15;
+        if (b.data.category === 'moon') hitRadius = Math.max(hitRadius, 10); // Ensure small moons are clickable
+
+        if (dist < hitRadius) {
+            hoveredBody = b;
+            break;
+        }
+    }
+
+    if (hoveredBody) {
+        canvas.style.cursor = 'pointer';
+        tooltip.style.opacity = 1;
+        tooltip.style.left = hoveredBody.screenX + 'px';
+        tooltip.style.top = hoveredBody.screenY + 'px';
+        tooltip.textContent = hoveredBody.data.name;
+    } else {
+        if (!state.dragging) canvas.style.cursor = 'move';
+        tooltip.style.opacity = 0;
+    }
+});
+
+canvas.addEventListener('click', e => {
+    const rect = canvas.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+
+    for (let i = state.bodies.length - 1; i >= 0; i--) {
+        const b = state.bodies[i];
+        
+        const dx = mouseX - b.screenX;
+        const dy = mouseY - b.screenY;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        
+        let hitRadius = (b.data.radius * state.zoom) + 5;
+        if (b.data.category === 'nebula' || b.data.category === 'blackhole') hitRadius = (b.data.radius * state.zoom) + 15;
+        if (b.data.category === 'moon') hitRadius = Math.max(hitRadius, 10);
+
+        if (dist < hitRadius) {
+            selectBody(b.data.id);
+            return;
+        }
+    }
+    
+    // Clicked on empty space
+    state.selectedId = null;
+    document.querySelectorAll('.planet-item').forEach(el => {
+        el.classList.remove('active');
+        el.classList.remove('nebula-style');
+        el.classList.remove('blackhole-style');
+        el.classList.remove('moon-style');
+    });
+    document.getElementById('details-view').classList.remove('visible');
+});
+
+canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const zoomSensitivity = 0.001;
+    const delta = -e.deltaY * zoomSensitivity;
+    const newZoom = state.zoom + delta;
+    if (newZoom > 0.1 && newZoom < 5) {
+        state.zoom = newZoom;
+    }
+});
+
+document.getElementById('speedRange').addEventListener('input', (e) => {
+    state.speedMultiplier = parseFloat(e.target.value);
+});
+
+document.getElementById('toggleOrbits').addEventListener('click', (e) => {
+    state.showOrbits = !state.showOrbits;
+    e.target.classList.toggle('active', state.showOrbits);
+});
+
+document.getElementById('toggleLabels').addEventListener('click', (e) => {
+    state.showLabels = !state.showLabels;
+    e.target.classList.toggle('active', state.showLabels);
+});
+
+buildUI();
+animate();
+
+</script>
+</body>
+</html> 
